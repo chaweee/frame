@@ -65,7 +65,7 @@ function render() {
   $('#payment-list').innerHTML = projects.length ? projects.map(p => `<article class="payment-row"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${formatDate(p.date)}</div></div><div class="payment-numbers"><span>Total <strong>${money(p.fee)}</strong></span><span>Paid <strong>${money(p.paid)}</strong></span><span>Balance <strong>${money(Math.max(0, p.fee - p.paid))}</strong></span></div><button class="button button-outline" data-payment="${escapeHTML(p.id)}">Edit payment</button></article>`).join('') : '<div class="empty"><span class="empty-icon">₱</span>No payments yet.<br>Add a project to start tracking payments.</div>';
   $('#project-list').innerHTML = visibleProjects.length ? visibleProjects.map(p => `<article class="project-item"><div class="project-line"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${escapeHTML(p.type)}<br>◷ &nbsp;${formatDate(p.date)}${p.notes ? ' · ' + escapeHTML(p.notes) : ''}</div></div><span class="tag">${escapeHTML(p.status)}</span></div><div class="project-money">${money(p.fee)} total &nbsp;·&nbsp; ${money(p.paid)} paid &nbsp;·&nbsp; <strong>${money(Math.max(0, p.fee-p.paid))} balance</strong></div><div class="project-actions"><button data-edit="${escapeHTML(p.id)}">Edit project / payment</button><button data-delete-project="${escapeHTML(p.id)}">Delete</button></div></article>`).join('') : '<div class="empty"><span class="empty-icon">▣</span>No projects in this view.</div>';
   $('#show-more-projects').hidden = visibleProjects.length >= filteredProjects.length;
-  $('#task-list').innerHTML = tasks.length ? tasks.map(t => `<div class="task-item ${t.done ? 'done' : ''}"><input type="checkbox" id="task-${escapeHTML(t.id)}" data-toggle="${escapeHTML(t.id)}" ${t.done ? 'checked' : ''}><label for="task-${escapeHTML(t.id)}">${escapeHTML(t.text)}${t.fee != null ? `<span class="task-fee">${money(t.fee)}</span>` : ''}</label><button class="delete-task" data-edit-task="${escapeHTML(t.id)}" aria-label="Edit task fee">Edit fee</button><button class="delete-task" data-delete-task="${escapeHTML(t.id)}" aria-label="Delete task">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">☑</span>A fresh start. Add your first to-do!</div>';
+  $('#task-list').innerHTML = tasks.length ? tasks.map(t => `<div class="task-item ${t.done ? 'done' : ''}"><input type="checkbox" id="task-${escapeHTML(t.id)}" data-toggle="${escapeHTML(t.id)}" ${t.done ? 'checked' : ''}><label for="task-${escapeHTML(t.id)}">${escapeHTML(t.text)}${t.fee != null ? `<span class="task-fee">${money(t.fee)}</span>` : ''}${t.due ? `<span class="task-due ${!t.done && t.due < today() ? 'overdue' : ''}">Due ${formatDate(t.due)}${!t.done && t.due < today() ? ' · Overdue' : ''}</span>` : ''}</label><button class="delete-task" data-edit-due="${escapeHTML(t.id)}">Due date</button><button class="delete-task" data-edit-task="${escapeHTML(t.id)}" aria-label="Edit task fee">Edit fee</button><button class="delete-task" data-delete-task="${escapeHTML(t.id)}" aria-label="Delete task">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">☑</span>A fresh start. Add your first to-do!</div>';
   $('#task-progress').textContent = `${tasks.length - remaining} of ${tasks.length} completed`;
   $('#shoot-list').innerHTML = shoots.length ? shoots.map(s => `<div class="task-item ${s.done ? 'done' : ''}"><input type="checkbox" id="shoot-${escapeHTML(s.id)}" data-shoot-toggle="${escapeHTML(s.id)}" ${s.done ? 'checked' : ''}><label for="shoot-${escapeHTML(s.id)}">${escapeHTML(s.text)}<span class="shoot-meta">${escapeHTML(s.type)} · ${formatDate(s.date)}</span></label><button class="delete-task" data-shoot-delete="${escapeHTML(s.id)}" aria-label="Delete shoot">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">◷</span>No shoots scheduled yet.<br>Add a pre-nuptial or photoshoot above.</div>';
 }
@@ -116,11 +116,13 @@ paymentForm.addEventListener('submit', event => {
   project.fee = fee; project.paid = paid;
   save(); paymentDialog.close();
 });
-$('#task-form').addEventListener('submit', event => { event.preventDefault(); const input = $('#task-input'); const feeInput = $('#task-fee'); const text = input.value.trim(); if (!text) return; const fee = feeInput.value === '' ? null : Number(feeInput.value); data.tasks.push({ id: uid(), text, done: false, fee }); input.value = ''; feeInput.value = ''; save(); });
+$('#task-form').addEventListener('submit', event => { event.preventDefault(); const input = $('#task-input'); const feeInput = $('#task-fee'); const dueInput = $('#task-due'); const text = input.value.trim(); if (!text) return; const fee = feeInput.value === '' ? null : Number(feeInput.value); data.tasks.push({ id: uid(), text, done: false, fee, due: dueInput.value || null }); input.value = ''; feeInput.value = ''; dueInput.value = ''; save(); });
 $('#task-list').addEventListener('change', event => { const task = data.tasks.find(t => t.id === event.target.dataset.toggle); if (task) { task.done = event.target.checked; save(); } });
 $('#task-list').addEventListener('click', event => {
   const id = event.target.dataset.deleteTask;
   if (id) { data.tasks = data.tasks.filter(t => t.id !== id); save(); return; }
+  const dueTask = data.tasks.find(t => t.id === event.target.dataset.editDue);
+  if (dueTask) { editingTaskDueId = dueTask.id; $('#task-due-form').elements.due.value = dueTask.due || ''; $('#task-due-dialog').showModal(); return; }
   const task = data.tasks.find(t => t.id === event.target.dataset.editTask);
   if (!task) return;
   const value = prompt('Task fee in pesos (leave blank to remove):', task.fee ?? '');
@@ -129,6 +131,14 @@ $('#task-list').addEventListener('click', event => {
   if (trimmed && (!/^\d+(\.\d{1,2})?$/.test(trimmed) || !Number.isFinite(Number(trimmed)))) { alert('Enter a valid non-negative amount (up to 2 decimal places).'); return; }
   task.fee = trimmed ? Number(trimmed) : null;
   save();
+});
+let editingTaskDueId = null;
+$('#close-task-due').addEventListener('click', () => $('#task-due-dialog').close());
+$('#task-due-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const task = data.tasks.find(t => t.id === editingTaskDueId && t.kind !== 'shoot');
+  if (task) { task.due = event.currentTarget.elements.due.value || null; save(); }
+  $('#task-due-dialog').close();
 });
 $('#shoot-form').addEventListener('submit', event => {
   event.preventDefault();
