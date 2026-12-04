@@ -32,6 +32,25 @@ const formatDate = date => date ? new Date(date + 'T00:00:00').toLocaleDateStrin
 let currentUser = null;
 let saveQueue = Promise.resolve();
 let projectLimit = 5;
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let calendarSelected = today();
+function renderCalendar() {
+  const events = [...data.projects.map(p => ({ date: p.date, name: p.name, detail: `Project · ${p.client}`, status: p.status })), ...data.tasks.filter(t => t.kind === 'shoot').map(s => ({ date: s.date, name: s.text, detail: s.type, status: s.done ? 'Done' : 'Scheduled' }))];
+  const year = calendarMonth.getFullYear(), month = calendarMonth.getMonth();
+  $('#calendar-month').textContent = calendarMonth.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+  const firstDay = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const counts = new Map();
+  for (const event of events) counts.set(event.date, (counts.get(event.date) || 0) + 1);
+  const blanks = '<span class="calendar-blank" aria-hidden="true"></span>'.repeat(firstDay);
+  $('#calendar-grid').innerHTML = blanks + Array.from({ length: days }, (_, i) => {
+    const day = i + 1, date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`, count = counts.get(date) || 0;
+    return `<button type="button" class="calendar-day ${date === calendarSelected ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${formatDate(date)}, ${count} event${count === 1 ? '' : 's'}" aria-pressed="${date === calendarSelected}"><span>${day}</span>${count ? `<span class="calendar-count">${count} <span class="calendar-count-label">event${count === 1 ? '' : 's'}</span></span>` : ''}</button>`;
+  }).join('');
+  const selectedEvents = events.filter(event => event.date === calendarSelected);
+  $('#calendar-selected-title').textContent = formatDate(calendarSelected);
+  $('#calendar-events').innerHTML = selectedEvents.length ? selectedEvents.map(event => `<div class="calendar-event"><div><strong>${escapeHTML(event.name)}</strong><span>${escapeHTML(event.detail)}</span></div><span class="tag">${escapeHTML(event.status)}</span></div>`).join('') : '<p class="calendar-empty">No events scheduled for this day.</p>';
+}
 function save() {
   render();
   if (!currentUser) return;
@@ -44,6 +63,7 @@ function save() {
   }).catch(error => { $('#sync-status').textContent = 'Not synced'; console.error(error); });
 }
 function render() {
+  renderCalendar();
   const projects = [...data.projects].sort((a,b) => a.date.localeCompare(b.date));
   const filter = $('#project-filter').value;
   const filteredProjects = projects.filter(p => {
@@ -158,6 +178,10 @@ $('#shoot-list').addEventListener('click', event => {
   if (id && confirm('Delete this scheduled shoot?')) { data.tasks = data.tasks.filter(t => t.id !== id); save(); }
 });
 render();
+$('#calendar-prev').addEventListener('click', () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1); calendarSelected = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, '0')}-01`; renderCalendar(); });
+$('#calendar-next').addEventListener('click', () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1); calendarSelected = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, '0')}-01`; renderCalendar(); });
+$('#calendar-today').addEventListener('click', () => { calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1); calendarSelected = today(); renderCalendar(); });
+$('#calendar-grid').addEventListener('click', event => { const button = event.target.closest('[data-calendar-date]'); if (button) { calendarSelected = button.dataset.calendarDate; renderCalendar(); } });
 $('#project-filter').addEventListener('change', () => { projectLimit = 5; render(); });
 $('#show-more-projects').addEventListener('click', () => { projectLimit += 5; render(); });
 
