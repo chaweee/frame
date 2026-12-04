@@ -53,6 +53,7 @@ function render() {
   $('#stat-tasks').textContent = remaining;
   $('#stat-balance').textContent = money(balance);
   $('#payment-total').textContent = money(balance);
+  $('#payment-list').innerHTML = projects.length ? projects.map(p => `<article class="payment-row"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${formatDate(p.date)}</div></div><div class="payment-numbers"><span>Total <strong>${money(p.fee)}</strong></span><span>Paid <strong>${money(p.paid)}</strong></span><span>Balance <strong>${money(Math.max(0, p.fee - p.paid))}</strong></span></div><button class="button button-outline" data-payment="${escapeHTML(p.id)}">Edit payment</button></article>`).join('') : '<div class="empty"><span class="empty-icon">₱</span>No payments yet.<br>Add a project to start tracking payments.</div>';
   $('#project-list').innerHTML = projects.length ? projects.map(p => `<article class="project-item"><div class="project-line"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${escapeHTML(p.type)}<br>◷ &nbsp;${formatDate(p.date)}${p.notes ? ' · ' + escapeHTML(p.notes) : ''}</div></div><span class="tag">${escapeHTML(p.status)}</span></div><div class="project-money">${money(p.fee)} total &nbsp;·&nbsp; ${money(p.paid)} paid &nbsp;·&nbsp; <strong>${money(Math.max(0, p.fee-p.paid))} balance</strong></div><div class="project-actions"><button data-edit="${escapeHTML(p.id)}">Edit project / payment</button><button data-delete-project="${escapeHTML(p.id)}">Delete</button></div></article>`).join('') : '<div class="empty"><span class="empty-icon">▣</span>No projects yet.<br>Add your first project and let’s get started.</div>';
   $('#task-list').innerHTML = data.tasks.length ? data.tasks.map(t => `<div class="task-item ${t.done ? 'done' : ''}"><input type="checkbox" id="task-${escapeHTML(t.id)}" data-toggle="${escapeHTML(t.id)}" ${t.done ? 'checked' : ''}><label for="task-${escapeHTML(t.id)}">${escapeHTML(t.text)}</label><button class="delete-task" data-delete-task="${escapeHTML(t.id)}" aria-label="Delete task">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">☑</span>A fresh start. Add your first to-do!</div>';
   $('#task-progress').textContent = `${data.tasks.length - remaining} of ${data.tasks.length} completed`;
@@ -66,7 +67,7 @@ function openProject(project) {
   if (project) for (const key of ['name','client','type','date','status','fee','paid','notes']) form.elements[key].value = project[key] ?? '';
   dialog.showModal();
 }
-['#add-project-top','#add-project-hero','#add-project-list'].forEach(id => $(id).addEventListener('click', () => openProject()));
+['#add-project-top','#add-project-list'].forEach(id => $(id).addEventListener('click', () => openProject()));
 $('#close-dialog').addEventListener('click', () => dialog.close());
 form.addEventListener('submit', event => {
   event.preventDefault();
@@ -80,6 +81,29 @@ $('#project-list').addEventListener('click', event => {
   const edit = event.target.dataset.edit, remove = event.target.dataset.deleteProject;
   if (edit) openProject(data.projects.find(p => p.id === edit));
   if (remove && confirm('Delete this project? This cannot be undone.')) { data.projects = data.projects.filter(p => p.id !== remove); save(); }
+});
+const paymentDialog = $('#payment-dialog');
+const paymentForm = $('#payment-form');
+let paymentId = null;
+$('#payment-list').addEventListener('click', event => {
+  const id = event.target.dataset.payment;
+  const project = data.projects.find(p => p.id === id);
+  if (!project) return;
+  paymentId = id;
+  $('#payment-dialog-title').textContent = project.name;
+  paymentForm.elements.fee.value = project.fee;
+  paymentForm.elements.paid.value = project.paid;
+  paymentDialog.showModal();
+});
+$('#close-payment').addEventListener('click', () => paymentDialog.close());
+paymentForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const fee = Number(paymentForm.elements.fee.value), paid = Number(paymentForm.elements.paid.value);
+  if (paid > fee) { alert('Amount paid cannot be greater than the total fee.'); return; }
+  const project = data.projects.find(p => p.id === paymentId);
+  if (!project) return;
+  project.fee = fee; project.paid = paid;
+  save(); paymentDialog.close();
 });
 $('#task-form').addEventListener('submit', event => { event.preventDefault(); const input = $('#task-input'); const text = input.value.trim(); if (!text) return; data.tasks.push({ id: uid(), text, done: false }); input.value = ''; save(); });
 $('#task-list').addEventListener('change', event => { const task = data.tasks.find(t => t.id === event.target.dataset.toggle); if (task) { task.done = event.target.checked; save(); } });
