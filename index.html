@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ed">
+  <title>FRAME — Creative workspace</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark">◧</span> FRAME<span class="brand-dot">.</span></a>
+      <p class="side-label">YOUR WORKSPACE</p>
+      <nav><a class="nav-link active" href="#overview"><span>▦</span> Overview</a><a class="nav-link" href="#projects"><span>▣</span> Projects <b id="nav-count">0</b></a><a class="nav-link" href="#tasks"><span>☑</span> To-do list</a><a class="nav-link" href="#payments"><span>◉</span> Payments</a></nav>
+      <div class="sidebar-bottom"><div class="avatar">✳</div><div><strong>Made for creatives</strong><small>Make good things happen.</small></div></div>
+    </aside>
+    <main id="overview">
+      <header class="topbar"><div class="mobile-brand">◧ FRAME<span>.</span></div><span class="top-note">YOUR CREATIVE SPACE <i>✳</i></span><button class="button button-dark" id="add-project-top">＋ <span>New project</span></button></header>
+      <div class="content">
+        <section class="hero"><div><p class="eyebrow"><span class="status-dot"></span> YOUR WORKSPACE, ALL IN ONE PLACE</p><h1>Make room for<br><em>the good work.</em></h1><p class="hero-copy">Your shoots, edits, and everything in between.<br>Let's keep it all in frame.</p><div class="hero-actions"><button class="button button-dark" id="add-project-hero">＋ &nbsp; Add a project</button><a href="#tasks" class="text-link">View your to-dos ↗</a></div></div><div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="art-card"><div class="art-top"><span>✳</span><span>THE CREATIVE<br>PROCESS</span></div><div class="art-landscape"><div class="art-hill hill-one"></div><div class="art-hill hill-two"></div><div class="art-circle"></div></div><div class="art-bottom"><span>IDEAS IN MOTION</span><span>01 — 03</span></div></div><span class="art-spark">✳</span><span class="art-caption">A LITTLE SPACE TO<br>MAKE BIG THINGS.</span></div></section>
+        <section class="stats" aria-label="Workspace summary"><div class="stat"><span>▧</span><div><small>ALL PROJECTS</small><strong id="stat-projects">0</strong><p>your creative work</p></div></div><div class="stat"><span>◷</span><div><small>UPCOMING SHOOTS</small><strong id="stat-upcoming">0</strong><p>on your calendar</p></div></div><div class="stat"><span>☑</span><div><small>TO-DOS LEFT</small><strong id="stat-tasks">0</strong><p>things to get done</p></div></div><div class="stat"><span>₱</span><div><small>OUTSTANDING</small><strong id="stat-balance">₱0</strong><p>left to collect</p></div></div></section>
+        <div class="section-heading" id="projects"><div><p class="eyebrow">THE BIG PICTURE</p><h2>Your projects <span>✳</span></h2><p>All the details, right where you need them.</p></div><button class="button button-outline" id="add-project-list">＋ &nbsp; Add project</button></div>
+        <div class="workspace-grid"><section class="panel project-panel"><div class="panel-header"><div><h3>Project list</h3><p>Your upcoming and ongoing work</p></div><span class="pill" id="project-count">0 PROJECTS</span></div><div id="project-list"></div></section>
+          <section class="panel tasks-panel" id="tasks"><div class="panel-header"><div><p class="eyebrow">ONE THING AT A TIME</p><h3>Things to do <span class="orange">✳</span></h3><p>A little progress goes a long way.</p></div></div><form id="task-form" class="task-form"><input id="task-input" placeholder="Add a little to-do..." maxlength="120" required aria-label="New task"><button aria-label="Add task">＋</button></form><div id="task-list"></div><div class="task-footer"><span id="task-progress">0 of 0 completed</span><span>YOU GOT THIS ✳</span></div></section></div>
+        <section class="payment-strip" id="payments"><div class="payment-icon">₱</div><div><p class="eyebrow">LET'S TALK NUMBERS</p><h3>Keep track of the details.</h3><p>Add your project fee and downpayment to see what's left to collect.</p></div><div class="payment-total"><small>TOTAL LEFT TO COLLECT</small><strong id="payment-total">₱0</strong></div></section>
+        <footer><span>◧ &nbsp; FRAME<span class="orange">.</span></span><span>MADE FOR YOUR CREATIVE DAYS &nbsp; ✳</span><span>TAKE IT ONE FRAME AT A TIME.</span></footer>
+      </div>
+    </main>
+  </div>
+  <dialog id="project-dialog"><form id="project-form"><div class="dialog-head"><div><p class="eyebrow">LET'S MAKE SOMETHING</p><h2 id="dialog-title">New project<span class="orange">.</span></h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close">✕</button></div><div class="form-grid"><label class="full">Project name<input name="name" required maxlength="100" placeholder="e.g. Santos wedding"></label><label>Client name<input name="client" required maxlength="100" placeholder="e.g. Maria Santos"></label><label>Project type<select name="type"><option>Photography</option><option>Videography</option><option>Photo + Video</option><option>Editing</option><option>Other</option></select></label><label>Shoot / due date<input type="date" name="date" required></label><label>Status<select name="status"><option>Booked</option><option>In progress</option><option>Editing</option><option>Delivered</option></select></label><label>Total fee (₱)<input type="number" name="fee" min="0" step="0.01" value="0" required></label><label>Amount paid (₱)<input type="number" name="paid" min="0" step="0.01" value="0" required></label><label class="full">Notes <span>(optional)</span><textarea name="notes" rows="3" maxlength="500" placeholder="Location, deliverables, reminders..."></textarea></label></div><p class="form-hint">Amount paid can include the downpayment and any additional payments.</p><button class="button button-dark save-button" type="submit">Save project &nbsp; ↗</button></form></dialog>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

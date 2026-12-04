@@ -1,0 +1,56 @@
+const STORAGE_KEY = 'frame-workspace-v1';
+let data = { projects: [], tasks: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  if (saved && Array.isArray(saved.projects) && Array.isArray(saved.tasks)) data = saved;
+} catch (error) { console.warn('Could not load workspace', error); }
+const $ = selector => document.querySelector(selector);
+const money = value => '₱' + Number(value || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const formatDate = date => date ? new Date(date + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date';
+function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (error) { alert('Hindi ma-save ang data sa device na ito. Check browser storage settings.'); } render(); }
+function render() {
+  const projects = [...data.projects].sort((a,b) => a.date.localeCompare(b.date));
+  const balance = projects.reduce((sum,p) => sum + Math.max(0, Number(p.fee)-Number(p.paid)), 0);
+  const remaining = data.tasks.filter(t => !t.done).length;
+  $('#stat-projects').textContent = projects.length;
+  $('#nav-count').textContent = projects.length;
+  $('#project-count').textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
+  $('#stat-upcoming').textContent = projects.filter(p => p.date >= today() && p.status !== 'Delivered').length;
+  $('#stat-tasks').textContent = remaining;
+  $('#stat-balance').textContent = money(balance);
+  $('#payment-total').textContent = money(balance);
+  $('#project-list').innerHTML = projects.length ? projects.map(p => `<article class="project-item"><div class="project-line"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${escapeHTML(p.type)}<br>◷ &nbsp;${formatDate(p.date)}${p.notes ? ' · ' + escapeHTML(p.notes) : ''}</div></div><span class="tag">${escapeHTML(p.status)}</span></div><div class="project-money">${money(p.fee)} total &nbsp;·&nbsp; ${money(p.paid)} paid &nbsp;·&nbsp; <strong>${money(Math.max(0, p.fee-p.paid))} balance</strong></div><div class="project-actions"><button data-edit="${escapeHTML(p.id)}">Edit project / payment</button><button data-delete-project="${escapeHTML(p.id)}">Delete</button></div></article>`).join('') : '<div class="empty"><span class="empty-icon">▣</span>No projects yet.<br>Add your first project and let’s get started.</div>';
+  $('#task-list').innerHTML = data.tasks.length ? data.tasks.map(t => `<div class="task-item ${t.done ? 'done' : ''}"><input type="checkbox" id="task-${escapeHTML(t.id)}" data-toggle="${escapeHTML(t.id)}" ${t.done ? 'checked' : ''}><label for="task-${escapeHTML(t.id)}">${escapeHTML(t.text)}</label><button class="delete-task" data-delete-task="${escapeHTML(t.id)}" aria-label="Delete task">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">☑</span>A fresh start. Add your first to-do!</div>';
+  $('#task-progress').textContent = `${data.tasks.length - remaining} of ${data.tasks.length} completed`;
+}
+const dialog = $('#project-dialog');
+const form = $('#project-form');
+let editingId = null;
+function openProject(project) {
+  form.reset(); editingId = project?.id || null;
+  $('#dialog-title').innerHTML = project ? 'Edit project<span class="orange">.</span>' : 'New project<span class="orange">.</span>';
+  if (project) for (const key of ['name','client','type','date','status','fee','paid','notes']) form.elements[key].value = project[key] ?? '';
+  dialog.showModal();
+}
+['#add-project-top','#add-project-hero','#add-project-list'].forEach(id => $(id).addEventListener('click', () => openProject()));
+$('#close-dialog').addEventListener('click', () => dialog.close());
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(form));
+  if (Number(values.paid) > Number(values.fee)) { alert('Amount paid cannot be greater than the total fee.'); return; }
+  const project = { ...values, id: editingId || uid(), fee: Number(values.fee), paid: Number(values.paid) };
+  if (editingId) data.projects = data.projects.map(p => p.id === editingId ? project : p); else data.projects.push(project);
+  save(); dialog.close();
+});
+$('#project-list').addEventListener('click', event => {
+  const edit = event.target.dataset.edit, remove = event.target.dataset.deleteProject;
+  if (edit) openProject(data.projects.find(p => p.id === edit));
+  if (remove && confirm('Delete this project? This cannot be undone.')) { data.projects = data.projects.filter(p => p.id !== remove); save(); }
+});
+$('#task-form').addEventListener('submit', event => { event.preventDefault(); const input = $('#task-input'); const text = input.value.trim(); if (!text) return; data.tasks.push({ id: uid(), text, done: false }); input.value = ''; save(); });
+$('#task-list').addEventListener('change', event => { const task = data.tasks.find(t => t.id === event.target.dataset.toggle); if (task) { task.done = event.target.checked; save(); } });
+$('#task-list').addEventListener('click', event => { const id = event.target.dataset.deleteTask; if (id) { data.tasks = data.tasks.filter(t => t.id !== id); save(); } });
+render();
