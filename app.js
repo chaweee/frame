@@ -31,6 +31,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const formatDate = date => date ? new Date(date + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date';
 let currentUser = null;
 let saveQueue = Promise.resolve();
+let projectLimit = 5;
 function save() {
   render();
   if (!currentUser) return;
@@ -44,6 +45,12 @@ function save() {
 }
 function render() {
   const projects = [...data.projects].sort((a,b) => a.date.localeCompare(b.date));
+  const filter = $('#project-filter').value;
+  const filteredProjects = projects.filter(p => {
+    const finished = p.status === 'Delivered' || p.date < today();
+    return filter === 'all' || (filter === 'finished' ? finished : !finished);
+  });
+  const visibleProjects = filteredProjects.slice(0, projectLimit);
   const balance = projects.reduce((sum,p) => sum + Math.max(0, Number(p.fee)-Number(p.paid)), 0);
   const tasks = data.tasks.filter(t => t.kind !== 'shoot');
   const shoots = data.tasks.filter(t => t.kind === 'shoot').sort((a, b) => a.date.localeCompare(b.date));
@@ -56,7 +63,8 @@ function render() {
   $('#stat-balance').textContent = money(balance);
   $('#payment-total').textContent = money(balance);
   $('#payment-list').innerHTML = projects.length ? projects.map(p => `<article class="payment-row"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${formatDate(p.date)}</div></div><div class="payment-numbers"><span>Total <strong>${money(p.fee)}</strong></span><span>Paid <strong>${money(p.paid)}</strong></span><span>Balance <strong>${money(Math.max(0, p.fee - p.paid))}</strong></span></div><button class="button button-outline" data-payment="${escapeHTML(p.id)}">Edit payment</button></article>`).join('') : '<div class="empty"><span class="empty-icon">₱</span>No payments yet.<br>Add a project to start tracking payments.</div>';
-  $('#project-list').innerHTML = projects.length ? projects.map(p => `<article class="project-item"><div class="project-line"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${escapeHTML(p.type)}<br>◷ &nbsp;${formatDate(p.date)}${p.notes ? ' · ' + escapeHTML(p.notes) : ''}</div></div><span class="tag">${escapeHTML(p.status)}</span></div><div class="project-money">${money(p.fee)} total &nbsp;·&nbsp; ${money(p.paid)} paid &nbsp;·&nbsp; <strong>${money(Math.max(0, p.fee-p.paid))} balance</strong></div><div class="project-actions"><button data-edit="${escapeHTML(p.id)}">Edit project / payment</button><button data-delete-project="${escapeHTML(p.id)}">Delete</button></div></article>`).join('') : '<div class="empty"><span class="empty-icon">▣</span>No projects yet.<br>Add your first project and let’s get started.</div>';
+  $('#project-list').innerHTML = visibleProjects.length ? visibleProjects.map(p => `<article class="project-item"><div class="project-line"><div><div class="project-name">${escapeHTML(p.name)}</div><div class="project-meta">${escapeHTML(p.client)} · ${escapeHTML(p.type)}<br>◷ &nbsp;${formatDate(p.date)}${p.notes ? ' · ' + escapeHTML(p.notes) : ''}</div></div><span class="tag">${escapeHTML(p.status)}</span></div><div class="project-money">${money(p.fee)} total &nbsp;·&nbsp; ${money(p.paid)} paid &nbsp;·&nbsp; <strong>${money(Math.max(0, p.fee-p.paid))} balance</strong></div><div class="project-actions"><button data-edit="${escapeHTML(p.id)}">Edit project / payment</button><button data-delete-project="${escapeHTML(p.id)}">Delete</button></div></article>`).join('') : '<div class="empty"><span class="empty-icon">▣</span>No projects in this view.</div>';
+  $('#show-more-projects').hidden = visibleProjects.length >= filteredProjects.length;
   $('#task-list').innerHTML = tasks.length ? tasks.map(t => `<div class="task-item ${t.done ? 'done' : ''}"><input type="checkbox" id="task-${escapeHTML(t.id)}" data-toggle="${escapeHTML(t.id)}" ${t.done ? 'checked' : ''}><label for="task-${escapeHTML(t.id)}">${escapeHTML(t.text)}${t.fee != null ? `<span class="task-fee">${money(t.fee)}</span>` : ''}</label><button class="delete-task" data-edit-task="${escapeHTML(t.id)}" aria-label="Edit task fee">Edit fee</button><button class="delete-task" data-delete-task="${escapeHTML(t.id)}" aria-label="Delete task">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">☑</span>A fresh start. Add your first to-do!</div>';
   $('#task-progress').textContent = `${tasks.length - remaining} of ${tasks.length} completed`;
   $('#shoot-list').innerHTML = shoots.length ? shoots.map(s => `<div class="task-item ${s.done ? 'done' : ''}"><input type="checkbox" id="shoot-${escapeHTML(s.id)}" data-shoot-toggle="${escapeHTML(s.id)}" ${s.done ? 'checked' : ''}><label for="shoot-${escapeHTML(s.id)}">${escapeHTML(s.text)}<span class="shoot-meta">${escapeHTML(s.type)} · ${formatDate(s.date)}</span></label><button class="delete-task" data-shoot-delete="${escapeHTML(s.id)}" aria-label="Delete shoot">✕</button></div>`).join('') : '<div class="empty"><span class="empty-icon">◷</span>No shoots scheduled yet.<br>Add a pre-nuptial or photoshoot above.</div>';
@@ -140,6 +148,8 @@ $('#shoot-list').addEventListener('click', event => {
   if (id && confirm('Delete this scheduled shoot?')) { data.tasks = data.tasks.filter(t => t.id !== id); save(); }
 });
 render();
+$('#project-filter').addEventListener('change', () => { projectLimit = 5; render(); });
+$('#show-more-projects').addEventListener('click', () => { projectLimit += 5; render(); });
 
 async function loadWorkspace(user) {
   currentUser = user;
