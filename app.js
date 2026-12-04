@@ -1,4 +1,20 @@
 const STORAGE_KEY = 'frame-workspace-v1';
+const themeToggle = document.querySelector('#theme-toggle');
+let theme = 'light';
+try { theme = localStorage.getItem('frame-theme') || 'light'; } catch (error) { console.warn('Could not load theme', error); }
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.textContent = theme === 'dark' ? '☀' : '☾';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.title = label;
+}
+themeToggle.addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('frame-theme', theme); } catch (error) { console.warn('Could not save theme', error); }
+  applyTheme();
+});
+applyTheme();
 let data = { projects: [], tasks: [] };
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
