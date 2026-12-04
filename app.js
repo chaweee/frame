@@ -1,3 +1,6 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient('https://guvsppqfbvoyohapfjtt.supabase.co', 'sb_publishable_r7tOF6Gej2OfCV0KFBMnGg_f8xFKsKb');
 const STORAGE_KEY = 'frame-workspace-v1';
 const themeToggle = document.querySelector('#theme-toggle');
 let theme = 'light';
@@ -26,7 +29,19 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const formatDate = date => date ? new Date(date + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date';
-function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (error) { alert('Hindi ma-save ang data sa device na ito. Check browser storage settings.'); } render(); }
+let currentUser = null;
+let saveQueue = Promise.resolve();
+function save() {
+  render();
+  if (!currentUser) return;
+  const snapshot = { user_id: currentUser.id, projects: structuredClone(data.projects), tasks: structuredClone(data.tasks), updated_at: new Date().toISOString() };
+  $('#sync-status').textContent = 'Saving…';
+  saveQueue = saveQueue.then(async () => {
+    const { error } = await supabase.from('workspaces').upsert(snapshot);
+    if (error) { $('#sync-status').textContent = 'Not synced'; alert('Hindi na-sync ang changes: ' + error.message); }
+    else $('#sync-status').textContent = 'Synced ✓';
+  }).catch(error => { $('#sync-status').textContent = 'Not synced'; console.error(error); });
+}
 function render() {
   const projects = [...data.projects].sort((a,b) => a.date.localeCompare(b.date));
   const balance = projects.reduce((sum,p) => sum + Math.max(0, Number(p.fee)-Number(p.paid)), 0);
@@ -70,3 +85,58 @@ $('#task-form').addEventListener('submit', event => { event.preventDefault(); co
 $('#task-list').addEventListener('change', event => { const task = data.tasks.find(t => t.id === event.target.dataset.toggle); if (task) { task.done = event.target.checked; save(); } });
 $('#task-list').addEventListener('click', event => { const id = event.target.dataset.deleteTask; if (id) { data.tasks = data.tasks.filter(t => t.id !== id); save(); } });
 render();
+
+async function loadWorkspace(user) {
+  currentUser = user;
+  $('#auth-screen').hidden = true;
+  $('.app').hidden = true;
+  $('#sync-status').textContent = 'Loading…';
+  const { data: workspace, error } = await supabase.from('workspaces').select('projects,tasks').eq('user_id', user.id).maybeSingle();
+  if (error) {
+    currentUser = null;
+    $('#auth-screen').hidden = false;
+    $('#auth-message').textContent = 'Could not load workspace: ' + error.message;
+    await supabase.auth.signOut();
+    return;
+  }
+  if (user.email?.toLowerCase() !== 'chaw@gmail.com') {
+    currentUser = null;
+    $('#auth-screen').hidden = false;
+    $('#auth-message').textContent = 'This account is not authorized.';
+    await supabase.auth.signOut();
+    return;
+  }
+  if (workspace) data = { projects: workspace.projects || [], tasks: workspace.tasks || [] };
+  else {
+    const local = data;
+    data = { projects: [], tasks: [] };
+    if ((local.projects.length || local.tasks.length) && confirm('May existing data sa browser na ito. Import sa iyong online workspace?')) data = local;
+  }
+  render();
+  $('.app').hidden = false;
+  $('#sync-status').textContent = 'Synced ✓';
+  if (!workspace) save();
+}
+$('#auth-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  $('#auth-message').textContent = 'Logging in…';
+  const { data: result, error } = await supabase.auth.signInWithPassword({ email: event.currentTarget.elements.email.value.trim(), password: event.currentTarget.elements.password.value });
+  if (error) $('#auth-message').textContent = error.message;
+  else { event.currentTarget.elements.password.value = ''; await loadWorkspace(result.user); }
+  button.disabled = false;
+});
+$('#logout').addEventListener('click', async () => {
+  await saveQueue;
+  const { error } = await supabase.auth.signOut();
+  if (error) { alert(error.message); return; }
+  currentUser = null;
+  data = { projects: [], tasks: [] };
+  render();
+  $('.app').hidden = true;
+  $('#auth-screen').hidden = false;
+  $('#auth-message').textContent = '';
+});
+$('.app').hidden = true;
+supabase.auth.getSession().then(({ data: result }) => { if (result.session?.user) loadWorkspace(result.session.user); });
