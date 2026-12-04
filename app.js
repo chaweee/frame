@@ -143,13 +143,23 @@ async function loadWorkspace(user) {
 }
 $('#auth-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector('button');
+  const authForm = event.currentTarget;
+  const button = authForm.querySelector('button');
   button.disabled = true;
   $('#auth-message').textContent = 'Logging in…';
-  const { data: result, error } = await supabase.auth.signInWithPassword({ email: event.currentTarget.elements.email.value.trim(), password: event.currentTarget.elements.password.value });
-  if (error) $('#auth-message').textContent = error.message;
-  else { event.currentTarget.elements.password.value = ''; await loadWorkspace(result.user); }
-  button.disabled = false;
+  try {
+    const { data: result, error } = await supabase.auth.signInWithPassword({ email: authForm.elements.email.value.trim(), password: authForm.elements.password.value });
+    if (error) { $('#auth-message').textContent = error.message; return; }
+    authForm.elements.password.value = '';
+    $('#auth-message').textContent = 'Loading your workspace…';
+    await loadWorkspace(result.user);
+  } catch (error) {
+    $('#auth-screen').hidden = false;
+    $('#auth-message').textContent = 'Could not log in or load your workspace. Please try again.';
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
 });
 $('#logout').addEventListener('click', async () => {
   await saveQueue;
